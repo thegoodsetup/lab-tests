@@ -1,0 +1,252 @@
+Fewer ads and trackers on every phone, TV and laptop in your house, without installing anything on any of them. Pi-hole does it by answering your home network's DNS lookups and refusing the ones that lead to ad and tracking servers; it runs in Docker on any small Linux box that's always on, and our install took about 15 minutes.
+
+## The result: one filter for the whole house
+
+
+
+Every device that uses your network's DNS gets the filter: the smart TV, the kids' tablet and the guest's phone, none of which can run an ad blocker of their own. A blocked ad domain gets the answer `0.0.0.0`, so the ad never loads; the rest of the page does.
+
+Our install, on the mini-PC that is our home server:
+
+| What we measured | Result |
+|---|---|
+| Time from the first check to a working filter | About 15 minutes |
+| Domains on the default blocklist | 90,755 |
+| Memory and CPU at idle | 9.4 MiB, 1% |
+| First lookup of a new domain, home router vs Pi-hole | 234 ms vs 62 ms (average of 10 domains) |
+| Repeat lookup, from cache | 6 to 7 ms with either |
+| First 18 hours, whole house | 69,800 queries, 6,180 blocked (8.9%) |
+| Most blocked domain | Google's app-tracking logger (Firebase), 728 times |
+
+The faster first lookup comes mostly from the upstream DNS services Pi-hole asks (Quad9 and Cloudflare) rather than from Pi-hole itself; from cache, both answer in the time the home network takes.
+
+
+
+<BottomLine>One small container filters ads and trackers for every device that uses your home network.</BottomLine>
+
+## What you need
+
+
+
+### The machine
+
+Pi-hole needs a computer that is always on, with a fixed address on your home network: if it goes off, devices that use it can't look up any address, and the internet seems down. Any Linux box with Docker works. On a Raspberry Pi the same compose file below runs unchanged, because the official image is built for its processor too. If you don't have a server yet, our [mini-PC guide](/guides/best-mini-pc-for-proxmox-docker/) covers what to buy, and our [install guide](/guides/install-proxmox-or-ubuntu-server-mini-pc/) gets Ubuntu and Docker running.
+
+### The one decision that avoids most problems
+
+Pi-hole answers DNS on port 53, and on Ubuntu a service called `systemd-resolved` already uses that port. Many setups switch it off, which changes how the server itself resolves names and can leave Docker and the system without DNS if something goes wrong. There's a simpler way: `systemd-resolved` only listens on the server's internal loopback address, so Pi-hole can take port 53 on the server's home network address and leave the rest alone. That's what we did.
+
+<BottomLine>An always-on Linux box with Docker and a fixed home address; you don't have to switch off Ubuntu's resolver.</BottomLine>
+
+## Step 1: check port 53
+
+On the server, see what already listens on port 53:
+
+```bash
+sudo ss -lntup | grep ':53 '
+```
+
+On Ubuntu you'll see `systemd-resolve` on `127.0.0.53` and `127.0.0.54`, both loopback addresses. That's fine: your server's home address, the one starting with `192.168.` or `10.`, is free. Find it with `ip -4 addr`, and make it fixed with a DHCP reservation in your router so it never changes. Pick a free port for Pi-hole's web panel too; we used 8053 because 80 and 443 were taken.
+
+<BottomLine>Port 53 is free on the server's home address even when Ubuntu's resolver holds the loopback one.</BottomLine>
+
+## Step 2: write the compose file
+
+Make a folder for Pi-hole and create `compose.yaml` in it. Replace `192.168.1.10` with your server's home address and the time zone with yours:
+
+```bash
+mkdir -p ~/pihole && cd ~/pihole && nano compose.yaml
+```
+
+```yaml
+services:
+  pihole:
+    image: pihole/pihole:latest
+    container_name: pihole
+    restart: unless-stopped
+    ports:
+      - "192.168.1.10:53:53/tcp"     # DNS, only on the home address
+      - "192.168.1.10:53:53/udp"
+      - "192.168.1.10:8053:80/tcp"   # web panel: http://192.168.1.10:8053/admin
+    environment:
+      TZ: America/New_York
+      FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD}
+      FTLCONF_dns_listeningMode: ALL
+      FTLCONF_dns_upstreams: "9.9.9.9;149.112.112.112;1.1.1.1;1.0.0.1"
+    volumes:
+      - ./etc-pihole:/etc/pihole
+    cap_add:
+      - SYS_NICE
+```
+
+What each choice does:
+
+- **The address before each port** ties Pi-hole to your home address. With a plain `53:53`, Docker tries every address on the server and fails with "address already in use".
+- **`FTLCONF_dns_listeningMode: ALL`** lets Pi-hole answer devices on your network: inside Docker they all look remote, and the default mode could ignore them. It's safe here because port 53 only exists on the home address.
+- **The upstream servers** are Quad9, which also blocks known malware domains, with Cloudflare as backup. Pi-hole v6 uses these `FTLCONF_` settings; the older `WEBPASSWORD` and `PIHOLE_DNS_` variables no longer work.
+- **`SYS_NICE`** lets Pi-hole raise its own priority. You'd also add `NET_ADMIN` only if Pi-hole were going to hand out addresses as your DHCP server, which this setup doesn't do.
+
+<BottomLine>Tie ports 53 and the panel to the server's home address, and set the v6 options in the compose file.</BottomLine>
+
+## Step 3: set the password and start it
+
+Keep the panel password out of the compose file, in a `.env` file only you can read:
+
+```bash
+umask 077 && printf 'PIHOLE_PASSWORD=%s\n' "$(openssl rand -base64 18 | tr -d '/+=')" > .env
+cat .env
+```
+
+Write the password down, then start Pi-hole:
+
+```bash
+docker compose up -d
+docker exec pihole pihole version
+```
+
+The download took us 6.5 seconds and the container reported `healthy` about a minute later. Pi-hole starts with one blocklist, StevenBlack's hosts list, with 90,755 domains on our install. We kept just that one: it blocks the main ad and tracking networks with very few sites broken by mistake.
+
+<BottomLine>A random password in `.env`, one `docker compose up -d`, and Pi-hole is answering in about a minute.</BottomLine>
+
+## Step 4: test it from one computer
+
+Ask Pi-hole directly, without changing anything on the computer yet. A normal domain should get its real address, and an ad domain should get `0.0.0.0`. Replace `192.168.1.10` with your server's address.
+
+On Linux or a Mac:
+
+```bash
+dig @192.168.1.10 wikipedia.org +short
+dig @192.168.1.10 doubleclick.net +short
+```
+
+On Windows, in PowerShell:
+
+```powershell
+Resolve-DnsName wikipedia.org -Server 192.168.1.10
+Resolve-DnsName doubleclick.net -Server 192.168.1.10
+```
+
+On Linux, `dig` comes in the `dnsutils` package (`bind-utils` on Fedora). Then open `http://192.168.1.10:8053/admin` in a browser and sign in with the password from step 3.
+
+<BottomLine>Real addresses for normal sites and `0.0.0.0` for ad domains mean Pi-hole is ready.</BottomLine>
+
+## Step 5: point one device at it
+
+Before touching the router, use Pi-hole on one device for a day. It's reversible in seconds.
+
+On a Mac, in Terminal (use your Wi-Fi service's name if it differs):
+
+```bash
+networksetup -setdnsservers Wi-Fi 192.168.1.10
+```
+
+To undo it: `networksetup -setdnsservers Wi-Fi Empty`. Or use System Settings → Network → Wi-Fi → Details → DNS.
+
+On Windows, in PowerShell as administrator:
+
+```powershell
+Set-DnsClientServerAddress -InterfaceAlias "Wi-Fi" -ServerAddresses 192.168.1.10
+```
+
+To undo it: `Set-DnsClientServerAddress -InterfaceAlias "Wi-Fi" -ResetServerAddresses`.
+
+On Linux with NetworkManager (replace the connection name with yours from `nmcli con show`):
+
+```bash
+nmcli con mod "Home Wi-Fi" ipv4.dns 192.168.1.10 ipv4.ignore-auto-dns yes && nmcli con up "Home Wi-Fi"
+```
+
+On an iPhone: Settings → Wi-Fi → the ⓘ next to your network → Configure DNS → Manual, and add the server's address.
+
+<BottomLine>One device for a day tells you whether anything you use breaks, before the whole house depends on it.</BottomLine>
+
+## Step 6: turn it on for the whole house
+
+In your router's settings, find the DHCP or LAN section and set the server's address as the **only** DNS server. If you add a public DNS as a second one, devices use it some of the time and ads slip through. Devices pick up the change when they reconnect; turning Wi-Fi off and on is enough. If your home has two routers each handing out addresses, as ours does, change it on both.
+
+Keep in mind the trade-off: with a single Pi-hole, if the server goes off, the house loses DNS and the internet seems down. A small [UPS](/guides/best-ups-for-home-lab/) keeps it running through short power cuts.
+
+### Three problems we hit when the house switched over
+
+- **Safari on the iPhone went around Pi-hole.** With iCloud Private Relay on, its lookups go through Apple. Turn Relay off for the home network only: Settings → Wi-Fi → the ⓘ next to your network, then turn off Limit IP Address Tracking and Use Connectivity Assist. Away from home, Relay keeps working. To stop iOS warning that the network isn't compatible with Private Relay, add `FTLCONF_dns_specialDomains_iCloudPrivateRelay: "false"` to the compose file's `environment`. To check it, open a test page in a new tab and look for the ad domains marked as blocked in Pi-hole's Query Log.
+- **Some lookups skipped Pi-hole over IPv6.** Our router hands out Pi-hole as the IPv4 DNS but announces itself as the IPv6 DNS, and that one doesn't filter. If ads still show up, check your router's IPv6 DNS setting: point it to Pi-hole, or turn IPv6 off on the router if it doesn't let you. We turned IPv6 off on ours. The router restarted, so expect two or three minutes without Wi-Fi; ad domains were blocked right after, and devices drop the old IPv6 DNS when they reconnect.
+- **Every Wi-Fi device showed up as one address.** Some routers hand out Pi-hole's address as the DNS; others hand out their own and forward each lookup to Pi-hole, and ours switched to that after the restart. Either way the filter works for every device, but in the second case, or behind a second router that does its own NAT, Pi-hole sees only the router, so you don't get statistics per device.
+
+### When a test result can't be trusted
+
+Our [ad-block test](/tools/ad-block-test/) or any test page counts only if its ad domains show up as blocked in Pi-hole's Query Log at that same minute. Quick check that a device uses Pi-hole: type a made-up address like `http://pihole-check.example` in its browser and it appears in the Query Log within seconds.
+
+| What you see | Usual cause | What to do |
+|---|---|---|
+| Only some domains blocked | A VPN or private DNS on the device (Surfshark, NextDNS, AdGuard, 1.1.1.1) filtering with its own list | Turn it off. On an iPhone, Settings → VPN can say "Connect On Demand" even when the app says it's off |
+| Everything blocked, nothing in the Query Log | The browser blocks on its own (Brave Shields, uBlock Origin) | Test in a browser without a blocker |
+| Safari never reaches Pi-hole | iCloud Private Relay on that network | Turn off Limit IP Address Tracking, as above |
+| Ads come back now and then | Use Connectivity Assist on the iPhone, or the router's IPv6 DNS | Turn it off; point IPv6 DNS to Pi-hole, as above |
+| A domain "blocked" that Pi-hole never logged | The server is down, a hotel or airport sign-in page, or a work firewall | Trust the Query Log |
+
+### How to undo it
+
+1. Put the router's DNS back to what it was, or to automatic, and reconnect devices.
+2. On devices you set by hand, run the undo command from step 5.
+3. Stop Pi-hole and keep its settings: `docker compose down` in its folder. To remove it completely, delete the folder too.
+
+<BottomLine>Set Pi-hole as the router's only DNS, reconnect devices, and keep the undo steps handy.</BottomLine>
+
+## Step 7: optional extras
+
+- **The panel from anywhere, with HTTPS:** with Tailscale on the server, one line publishes it to your own devices: `sudo tailscale serve --bg --https=8053 http://192.168.1.10:8053`. Our [Tailscale review](/reviews/tailscale-review/) covers how that works.
+- **A history beyond today:** Pi-hole's panel keeps the recent detail; our [Pi-hole Grafana guide](/guides/pi-hole-grafana-dashboard/) adds a year of history with a dashboard you can download.
+- **An alert if DNS stops answering:** a DNS monitor in a tool like Uptime Kuma that asks Pi-hole for `example.com` every minute.
+- **Backups without your browsing history:** back up the `etc-pihole` folder's settings and blocklist, and leave out `pihole-FTL.db`, the query log, which is your household's browsing history.
+- **Updates by hand:** `docker compose pull && docker compose up -d`. Automatic restarts leave the house without DNS for a few seconds at random times.
+
+<BottomLine>Publish the panel over Tailscale, watch it with a monitor, and back up the settings, not the query log.</BottomLine>
+
+## Step 8 (optional): block ads away from home with Tailscale
+
+This step is only for you if you already use Tailscale on the server and your phone; the basic setup ends with step 6.
+
+Pi-hole can then filter your phone's DNS on mobile data too, and at home while Tailscale is connected. Find the server's Tailscale address:
+
+```bash
+tailscale ip -4
+```
+
+Add two lines under `ports` in the compose file, with that address in place of `100.64.0.10`:
+
+```yaml
+      - "100.64.0.10:53:53/tcp"     # DNS for your devices on Tailscale
+      - "100.64.0.10:53:53/udp"
+```
+
+Let the container start even before Tailscale has its address after a reboot; without this, Pi-hole may not start at all and the house loses DNS too. Then recreate Pi-hole:
+
+```bash
+echo 'net.ipv4.ip_nonlocal_bind=1' | sudo tee /etc/sysctl.d/99-pihole-tailscale.conf
+sudo sysctl --system
+docker compose up -d
+```
+
+In the Tailscale admin console, open DNS → Nameservers → Add nameserver → Custom, enter the server's Tailscale address, and turn on Override DNS servers. To check it, turn off Wi-Fi on your phone, keep Tailscale connected, and open `http://pihole-check.example`: it shows up in the Query Log within seconds. Devices on Tailscale all appear in Pi-hole as one address, and while Tailscale is connected they depend on the server for DNS.
+
+<BottomLine>Pi-hole on the server's Tailscale address, set as the tailnet's DNS, blocks ads on your phone wherever it is.</BottomLine>
+
+## Recap
+
+From a free port to a filter for the whole house:
+
+
+
+<Takeaways>
+- **You don't have to disable `systemd-resolved`**: bind Pi-hole's port 53 to the server's home address and Ubuntu keeps resolving as before.
+- **Set Pi-hole as the only DNS** on the router; a public second DNS lets ads through.
+- **A single Pi-hole is a single point of failure**: keep the server on a UPS and the undo steps at hand.
+</Takeaways>
+
+
+
+## What's next
+
+Put the same server to work: our [Nextcloud guide](/guides/home-cloud-nextcloud/) gives you your own cloud, and [Immich](/guides/immich-google-photos-alternative/) your own photo library. More guides for the same box are in [Home lab](/topics/home-lab/).
+
+<BottomLine>Pi-hole is one more service on the box that already runs your home.</BottomLine>

@@ -1,0 +1,294 @@
+{
+ "label": "G2-cache4500",
+ "model": "/mnt/storage/LLM/qwen4/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+ "score": 30,
+ "of": 30,
+ "fails": [],
+ "rows": [
+  {
+   "kind": "code",
+   "task": "is_valid_isbn10",
+   "ok": true,
+   "tokens": 194,
+   "wall": 3.94,
+   "tps": 61.869285906625464,
+   "response": "```python\ndef is_valid_isbn10(s: str) -> bool:\n    # Remove hyphens\n    cleaned = s.replace('-', '')\n\n    # Must be exactly 10 characters\n    if len(cleaned) != 10:\n        return False\n\n    # First 9 characters must be digits\n    if not cleaned[:9].isdigit():\n        return False\n\n    # Last character must be a digit or uppercase 'X'\n    if not (cleaned[9].isdigit() or cleaned[9] == 'X'):\n        return False\n\n    # Compute the ISBN-10 checksum\n    total = 0\n    for i in range(10):\n        digit = 10 if cleaned[i] == 'X' else int(cleaned[i])\n        total += digit * (10 - i)\n\n    return total % 11 == 0\n```"
+  },
+  {
+   "kind": "code",
+   "task": "luhn_valid",
+   "ok": true,
+   "tokens": 136,
+   "wall": 2.43,
+   "tps": 70.15807914454955,
+   "response": "```python\ndef luhn_valid(number: str) -> bool:\n    digits = []\n    for ch in number:\n        if ch == ' ':\n            continue\n        if not ch.isdigit():\n            return False\n        digits.append(int(ch))\n    if len(digits) < 2:\n        return False\n    total = 0\n    for i, d in enumerate(reversed(digits)):\n        if i % 2 == 1:\n            d *= 2\n            if d > 9:\n                d -= 9\n        total += d\n    return total % 10 == 0\n```"
+  },
+  {
+   "kind": "code",
+   "task": "roman_to_int",
+   "ok": true,
+   "tokens": 136,
+   "wall": 2.43,
+   "tps": 68.91545452039438,
+   "response": "```python\ndef roman_to_int(s: str) -> int:\n    values = {'I': 1, 'V': 5, 'X': 10, 'L': 50, 'C': 100, 'D': 500, 'M': 1000}\n    result = 0\n    for i in range(len(s)):\n        if i + 1 < len(s) and values[s[i]] < values[s[i + 1]]:\n            result -= values[s[i]]\n        else:\n            result += values[s[i]]\n    return result\n```"
+  },
+  {
+   "kind": "code",
+   "task": "int_to_roman",
+   "ok": true,
+   "tokens": 170,
+   "wall": 2.86,
+   "tps": 69.92891250196547,
+   "response": "```python\ndef int_to_roman(n: int) -> str:\n    val_to_rom = [\n        (1000, 'M'), (900, 'CM'), (500, 'D'), (400, 'CD'),\n        (100, 'C'), (90, 'XC'), (50, 'L'), (40, 'XL'),\n        (10, 'X'), (9, 'IX'), (5, 'V'), (4, 'IV'), (1, 'I')\n    ]\n    result = []\n    for value, symbol in val_to_rom:\n        count, n = divmod(n, value)\n        result.append(symbol * count)\n    return ''.join(result)\n```"
+  },
+  {
+   "kind": "code",
+   "task": "balanced",
+   "ok": true,
+   "tokens": 89,
+   "wall": 1.73,
+   "tps": 70.20068621170772,
+   "response": "```python\ndef balanced(s: str) -> bool:\n    stack = []\n    pairs = {')': '(', ']': '[', '}': '{'}\n    for ch in s:\n        if ch in '([{':\n            stack.append(ch)\n        elif ch in ')]}':\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n    return not stack\n```"
+  },
+  {
+   "kind": "code",
+   "task": "rle",
+   "ok": true,
+   "tokens": 113,
+   "wall": 2.05,
+   "tps": 70.1928108773788,
+   "response": "```python\ndef rle(s: str) -> str:\n    if not s:\n        return \"\"\n    result = []\n    count = 1\n    for i in range(1, len(s)):\n        if s[i] == s[i - 1]:\n            count += 1\n        else:\n            result.append(f\"{count}{s[i - 1]}\")\n            count = 1\n    result.append(f\"{count}{s[-1]}\")\n    return \"\".join(result)\n```"
+  },
+  {
+   "kind": "code",
+   "task": "merge_intervals",
+   "ok": true,
+   "tokens": 100,
+   "wall": 1.92,
+   "tps": 69.45496792443299,
+   "response": "```python\ndef merge_intervals(iv: list) -> list:\n    if not iv:\n        return []\n    iv.sort()\n    merged = [iv[0][:]]\n    for start, end in iv[1:]:\n        if start <= merged[-1][1]:\n            merged[-1][1] = max(merged[-1][1], end)\n        else:\n            merged.append([start, end])\n    return merged\n```"
+  },
+  {
+   "kind": "code",
+   "task": "days_between",
+   "ok": true,
+   "tokens": 56,
+   "wall": 1.28,
+   "tps": 66.01539479006505,
+   "response": "```python\nfrom datetime import date\n\ndef days_between(a: str, b: str) -> int:\n    da = date.fromisoformat(a)\n    db = date.fromisoformat(b)\n    return abs((da - db).days)\n```"
+  },
+  {
+   "kind": "code",
+   "task": "to_base",
+   "ok": true,
+   "tokens": 87,
+   "wall": 1.69,
+   "tps": 69.93080915638237,
+   "response": "```python\ndef to_base(n: int, b: int) -> str:\n    if n == 0:\n        return \"0\"\n    digits = \"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    result = []\n    while n > 0:\n        result.append(digits[n % b])\n        n //= b\n    return \"\".join(reversed(result))\n```"
+  },
+  {
+   "kind": "code",
+   "task": "is_prime",
+   "ok": true,
+   "tokens": 114,
+   "wall": 2.07,
+   "tps": 66.49303941448466,
+   "response": "```python\ndef is_prime(n: int) -> bool:\n    if n < 2:\n        return False\n    if n < 4:\n        return True\n    if n % 2 == 0 or n % 3 == 0:\n        return False\n    i = 5\n    while i * i <= n:\n        if n % i == 0 or n % (i + 2) == 0:\n            return False\n        i += 6\n    return True\n```"
+  },
+  {
+   "kind": "code",
+   "task": "word_freq",
+   "ok": true,
+   "tokens": 77,
+   "wall": 1.59,
+   "tps": 68.3997606008379,
+   "response": "```python\nimport re\nfrom collections import Counter\n\ndef word_freq(text: str) -> list:\n    words = re.findall(r'[a-zA-Z]+', text.lower())\n    freq = Counter(words)\n    sorted_words = sorted(freq.items(), key=lambda x: (-x[1], x[0]))\n    return sorted_words[:3]\n```"
+  },
+  {
+   "kind": "code",
+   "task": "flatten",
+   "ok": true,
+   "tokens": 57,
+   "wall": 1.21,
+   "tps": 68.79412498172655,
+   "response": "```python\ndef flatten(x: list) -> list:\n    result = []\n    for item in x:\n        if isinstance(item, list):\n            result.extend(flatten(item))\n        else:\n            result.append(item)\n    return result\n```"
+  },
+  {
+   "kind": "code",
+   "task": "next_weekday",
+   "ok": true,
+   "tokens": 118,
+   "wall": 2.19,
+   "tps": 67.640301594808,
+   "response": "```python\nfrom datetime import datetime, timedelta\n\ndef next_weekday(date: str, weekday: str) -> str:\n    days = [\"Monday\", \"Tuesday\", \"Wednesday\", \"Thursday\", \"Friday\", \"Saturday\", \"Sunday\"]\n    target = days.index(weekday.capitalize())\n    d = datetime.strptime(date, \"%Y-%m-%d\")\n    d += timedelta(days=1)\n    while d.weekday() != target:\n        d += timedelta(days=1)\n    return d.strftime(\"%Y-%m-%d\")\n```"
+  },
+  {
+   "kind": "code",
+   "task": "valid_ipv4",
+   "ok": true,
+   "tokens": 108,
+   "wall": 1.99,
+   "tps": 70.40386155310918,
+   "response": "```python\ndef valid_ipv4(s: str) -> bool:\n    parts = s.split('.')\n    if len(parts) != 4:\n        return False\n    for part in parts:\n        if not part:\n            return False\n        if not part.isdigit():\n            return False\n        if len(part) > 1 and part[0] == '0':\n            return False\n        if int(part) > 255:\n            return False\n    return True\n```"
+  },
+  {
+   "kind": "code",
+   "task": "change_ways",
+   "ok": true,
+   "tokens": 83,
+   "wall": 1.68,
+   "tps": 67.45745450118092,
+   "response": "```python\ndef change_ways(amount: int, coins: list) -> int:\n    dp = [0] * (amount + 1)\n    dp[0] = 1\n    for coin in coins:\n        for i in range(coin, amount + 1):\n            dp[i] += dp[i - coin]\n    return dp[amount]\n```"
+  },
+  {
+   "kind": "math",
+   "task": "m1",
+   "ok": true,
+   "expected": "33",
+   "tokens": 66,
+   "wall": 1.61,
+   "tps": 58.27709593575532,
+   "response": "**Step 1: Apply the 25% discount**\n$40 × 0.75 = $30\n\n**Step 2: Add 10% tax to the discounted price**\n$30 × 1.10 = $33\n\nANSWER: $33"
+  },
+  {
+   "kind": "math",
+   "task": "m2",
+   "ok": true,
+   "expected": "273900",
+   "tokens": 118,
+   "wall": 2.07,
+   "tps": 69.00098370633181,
+   "response": "**Working:**\n\n- 3 days = 3 × 24 × 3600 = 259,200 seconds\n- 4 hours = 4 × 3600 = 14,400 seconds\n- 5 minutes = 5 × 60 = 300 seconds\n\nTotal = 259,200 + 14,400 + 300 = 273,900 seconds\n\nANSWER: 273900"
+  },
+  {
+   "kind": "math",
+   "task": "m3",
+   "ok": true,
+   "expected": "9",
+   "tokens": 263,
+   "wall": 4.31,
+   "tps": 66.85090640388307,
+   "response": "# Finding 7^100 mod 13\n\n## Step 1: Find the order of 7 modulo 13\n\nBy Fermat's Little Theorem, since 13 is prime: 7^12 ≡ 1 (mod 13)\n\nSo I need 100 mod 12 = 8 (since 100 = 8×12 + 4... let me check: 8×12 = 96, so 100 = 8×12 + 4).\n\nSo 7^100 ≡ 7^4 (mod 13).\n\n## Step 2: Compute 7^4 mod 13\n\n- 7^1 = 7\n- 7^2 = 49 ≡ 49 - 3×13 = 49 - 39 = 10 (mod 13)\n- 7^4 = (7^2)^2 = 10^2 = 100 ≡ 100 - 7×13 = 100 - 91 = 9 (mod 13)\n\nANSWER: 9"
+  },
+  {
+   "kind": "math",
+   "task": "m4",
+   "ok": true,
+   "expected": "12:25",
+   "tokens": 71,
+   "wall": 1.42,
+   "tps": 70.66866692645814,
+   "response": "Starting time: 09:47\nAdd 2 hours: 09:47 + 2:00 = 11:47\nAdd 38 minutes: 11:47 + 0:38 = 12:25\n\nANSWER: 12:25"
+  },
+  {
+   "kind": "math",
+   "task": "m5",
+   "ok": true,
+   "expected": "467",
+   "tokens": 142,
+   "wall": 2.58,
+   "tps": 63.99846040583194,
+   "response": "# Integers Divisible by 3 or 5 from 1 to 1000\n\n**Using Inclusion-Exclusion:**\n\n- **Divisible by 3:** ⌊1000/3⌋ = 333\n- **Divisible by 5:** ⌊1000/5⌋ = 200\n- **Divisible by both (15):** ⌊1000/15⌋ = 66\n\n**Total** = 333 + 200 − 66 = **467**\n\nANSWER: 467"
+  },
+  {
+   "kind": "math",
+   "task": "m6",
+   "ok": true,
+   "expected": "31",
+   "tokens": 52,
+   "wall": 1.09,
+   "tps": 69.22829455417657,
+   "response": "2^20 = 1,048,576\n\nSum of digits: 1 + 0 + 4 + 8 + 5 + 7 + 6 = 31\n\nANSWER: 31"
+  },
+  {
+   "kind": "math",
+   "task": "m7",
+   "ok": true,
+   "expected": "48",
+   "tokens": 86,
+   "wall": 1.81,
+   "tps": 60.57319344013693,
+   "response": "Treat the two particular people as a single block. That gives us 4 units to arrange (the block + 3 others), which is 4! = 24 ways. Within the block, the two people can switch places: 2! = 2 ways.\n\nTotal: 4! × 2! = 24 × 2 = 48\n\nANSWER: 48"
+  },
+  {
+   "kind": "math",
+   "task": "m8",
+   "ok": true,
+   "expected": "120",
+   "tokens": 164,
+   "wall": 2.77,
+   "tps": 68.38803117151633,
+   "response": "Let the sides be \\(a\\) and \\(b\\).\n\n**Perimeter:** \\(2(a+b) = 46 \\Rightarrow a+b = 23\\)\n\n**Diagonal:** \\(a^2 + b^2 = 17^2 = 289\\)\n\n**Find the area \\(ab\\):**\n\nSquare the sum: \\((a+b)^2 = a^2 + 2ab + b^2\\)\n\n\\[\n23^2 = 289 + 2ab\n\\]\n\\[\n529 = 289 + 2ab\n\\]\n\\[\n2ab = 240\n\\]\n\\[\nab = 120\n\\]\n\nANSWER: 120"
+  },
+  {
+   "kind": "math",
+   "task": "m9",
+   "ok": true,
+   "expected": "saturday",
+   "tokens": 376,
+   "wall": 6.18,
+   "tps": 64.92473318964481,
+   "response": "To determine the day of the week for January 1, 2000, I can use Zeller's formula or a known reference date.\n\n**Using a known reference:** January 1, 2000 is a well-known milestone date. Let me verify using Zeller's formula.\n\n**Zeller's formula:**\nh = (q + ⌊13(m+1)/5⌋ + K + ⌊K/4⌋ + ⌊J/4⌋ + 5J) mod 7\n\nFor January 1, 2000:\n- In Zeller's formula, January is treated as month 13 of the *previous* year, so m = 13, year = 1999.\n- q = 1 (day)\n- m = 13 (January treated as 13th month of prior year)\n- K = 99 (year of century)\n- J = 19 (zero-based century)\n\nh = (1 + ⌊13×14/5⌋ + 99 + ⌊99/4⌋ + ⌊19/4⌋ + 5×19) mod 7\nh = (1 + ⌊182/5⌋ + 99 + 24 + 4 + 95) mod 7\nh = (1 + 36 + 99 + 24 + 4 + 95) mod 7\nh = 259 mod 7\nh = 0\n\nIn Zeller's formula: h = 0 → Saturday.\n\nANSWER: Saturday"
+  },
+  {
+   "kind": "math",
+   "task": "m10",
+   "ok": true,
+   "expected": "9",
+   "tokens": 48,
+   "wall": 1.17,
+   "tps": 63.69504439002509,
+   "response": "**Working:**\n\nTotal work = 3 workers × 12 days = 36 worker-days.\n\nWith 4 workers: 36 ÷ 4 = 9 days.\n\nANSWER: 9 days"
+  },
+  {
+   "kind": "math",
+   "task": "m11",
+   "ok": true,
+   "expected": "360",
+   "tokens": 341,
+   "wall": 5.93,
+   "tps": 61.19377169791659,
+   "response": "To find the least common multiple (LCM) of 18, 24, and 40, we can use the method of prime factorization.\n\n**Step 1: Find the prime factorization of each number.**\n*   $18 = 2 \\times 9 = 2^1 \\times 3^2$\n*   $24 = 8 \\times 3 = 2^3 \\times 3^1$\n*   $40 = 8 \\times 5 = 2^3 \\times 5^1$\n\n**Step 2: Identify the highest power of each prime factor present.**\nTo find the LCM, we take every unique prime factor that appears in the factorizations above, raised to the highest power found in any single number:\n*   **Prime 2:** The highest power is $2^3$ (from 24 and 40).\n*   **Prime 3:** The highest power is $3^2$ (from 18).\n*   **Prime 5:** The highest power is $5^1$ (from 40).\n\n**Step 3: Multiply these highest powers together.**\n$$LCM = 2^3 \\times 3^2 \\times 5^1$$\n$$LCM = 8 \\times 9 \\times 5$$\n\n**Step 4: Calculate the final product.**\n$$8 \\times 5 = 40$$\n$$40 \\times 9 = 360$$\n\nANSWER: 360"
+  },
+  {
+   "kind": "math",
+   "task": "m12",
+   "ok": true,
+   "expected": "2315.25",
+   "tokens": 119,
+   "wall": 2.24,
+   "tps": 66.1829701122194,
+   "response": "# Compound Interest Calculation\n\n**Formula:** A = P(1 + r)^t\n\nWhere:\n- P = $2,000 (principal)\n- r = 0.05 (5% interest rate)\n- t = 3 years\n\n**Working:**\n\nA = 2000 × (1.05)³\n\nA = 2000 × 1.157625\n\nA = $2,315.25\n\nANSWER: $2,315.25"
+  },
+  {
+   "kind": "math",
+   "task": "m13",
+   "ok": true,
+   "expected": "36",
+   "tokens": 110,
+   "wall": 2.09,
+   "tps": 64.90080893797268,
+   "response": "Let Bob's current age = B, so Alice's current age = 3B.\n\nIn 12 years: Alice = 3B + 12, Bob = B + 12.\n\nSet up the equation: 3B + 12 = 2(B + 12)\n\n3B + 12 = 2B + 24\n\nB = 12\n\nSo Alice is currently 3 × 12 = 36.\n\nANSWER: 36"
+  },
+  {
+   "kind": "math",
+   "task": "m14",
+   "ok": true,
+   "expected": "24",
+   "tokens": 112,
+   "wall": 2.12,
+   "tps": 63.569404904465486,
+   "response": "Trailing zeros come from factors of 10 = 2 × 5. Since there are always more factors of 2 than 5, we just count the factors of 5 in 100!.\n\nUsing Legendre's formula:\n\n⌊100/5⌋ + ⌊100/25⌋ + ⌊100/125⌋ = 20 + 4 + 0 = 24\n\nANSWER: 24"
+  },
+  {
+   "kind": "math",
+   "task": "m15",
+   "ok": true,
+   "expected": "3/8",
+   "tokens": 62,
+   "wall": 1.27,
+   "tps": 67.4937042757815,
+   "response": "0.375 = 375/1000. Divide both by 125: 375 ÷ 125 = 3, 1000 ÷ 125 = 8.\n\nANSWER: 3/8"
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+Step 1: check port 53
+Step 2: write the compose file
+Step 3: set the password and start it
+Step 4: test it from one computer
+Step 5: point one device at it
+Step 6: turn it on for the whole house
+Step 7: optional extras
+Step 8 (optional): block ads away from home with Tailscale
