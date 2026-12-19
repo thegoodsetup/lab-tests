@@ -108,5 +108,6 @@ Shared: `-m Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf --ple Qwen4-35B-A3B-UD-I
 ## Files
 - `scripts/bench2.py`: speed test. `scripts/accuracy.py`: 30-task suite. `scripts/context.txt`: the document for the reading task.
 - `scripts/run.sh` and `scripts/runacc.sh`: start a server, run a test, log VRAM, stop it. `acc-all.sh` and `cache-sweep.sh`: the batches we ran.
-- `results/gpu1/`: the 16 GB PC. `results/mac/`: the Mac mini. File names start with the run label (F1, G5, A9…).
-  The 8 GB PC results are summarized above; their raw files aren't included yet.
+- `results/gpu1/`: the 16 GB PC. `results/gpu2/`: the 8 GB PC (`g2-*` speed runs, `acc-G1`/`acc-G2` accuracy).
+  `results/mac/`: the Mac mini. File names start with the run label (F1, G5, A9…).
+  On the 8 GB PC the same scripts ran with llama.cpp built in `/data/llama.cpp`.
