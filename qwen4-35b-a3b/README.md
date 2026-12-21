@@ -81,6 +81,52 @@ wrong in 2 and 3 of 3 rounds, and Magnitude's drafters in 2 of 3.
 Accuracy: 29/30 with all experts in RAM (103 s), 30/30 with the 4,500 MiB cache (70 s).
 Flags: `-c 16384 -ngl 99 -fa on -ctk q8_0 -ctv q8_0 -t 6 --load-mode mmap --lazy-mode on -ot per_layer_token_embd.weight=CPU`.
 
+## 8 GB PC: 2-bit model (2026-12-21)
+Same PC, llama.cpp e06355a, same flags as the 4,500 MiB cache row above, with Unsloth `Qwen4-35B-A3B-UD-IQ2_XXS` (11.9 GB).
+Its second shard (per-layer embeddings) is byte-identical to the IQ4_XS one (same SHA-256), so `--ple` points to the IQ4_XS file.
+Speed is the median of rounds 2–3.
+
+| | IQ4_XS (4-bit) | IQ2_XXS (2-bit) |
+|---|---|---|
+| Writing (median, range) | 63 t/s (one round, 2026-12-19; 61–77 across tasks, as above) | **88 t/s** (82–93) |
+| Reading 4,162 tokens (cold, server timing) | 613 t/s | **1,072 t/s** |
+| 30-task suite | 30/30 in 70 s | 30/30 in 55 s |
+| Peak VRAM | 7.3 GB | 6.9 GB |
+
+With a 5,000 MiB cache the 2-bit model reached 90 t/s (7.4 GB VRAM); 5,500 MiB failed to allocate the compute buffers.
+The suite checks code and maths only: we did not measure long-form writing or non-English quality at 2 bits.
+
+## 8 GB PC: engines, drafters and 2 bits (lab, 2026-12-21)
+Same PC (RTX 3060 Ti 8 GB, Ryzen 5 5600X, 32 GB RAM, Ubuntu), 16,384-token window, every layer of experts in system RAM
+(`--n-cpu-moe 40`) and, for each setup, the largest expert cache that started (tried from large to small).
+llama.cpp e06355a; Betelgeuse 0.10.0 (prebuilt for SM86). Speed: `bench2.py`, 3 rounds, median of rounds 2–3;
+reading = cold first round (server timing). Accuracy: `accuracy.py`, 30 tasks, temperature 0.
+
+| Run | Setup | Cache MiB | Median | Prose | Code + maths | Peak | Reading | Draft kept | 30 tasks | Peak VRAM |
+|---|---|---|---|---|---|---|---|---|---|---|
+| g2-c4500 | llama.cpp 4-bit (first test) | 4,500 | 63 | 71 | 62 | 77 | 613 | — | 30/30 | 7.3 GB |
+| L04 | llama.cpp 4-bit, `-b/-ub 2048` | 4,500 | 64 | 69 | 65 | 77 | 1,182 | — | — | 7.7 GB |
+| L11 | llama.cpp 4-bit + MTP | 3,000 | 64 | 61 | 68 | 78 | 529 | 88 % | — | 7.6 GB |
+| L07 | Betelgeuse 4-bit | 5,000 | 47 | 51 | 47 | 54 | 702 | — | — | 7.8 GB |
+| **L08** | **Betelgeuse 4-bit + DFlash2** | 4,500 | **74** | 58 | **84** | 127 | 842 | 84 % | 29/30 | 7.8 GB |
+| g2-iq2-c4500 | llama.cpp 2-bit | 4,500 | 88 | 89 | 89 | 93 | 1,072 | — | 30/30 | 6.9 GB |
+| L01 | llama.cpp 2-bit, `-b/-ub 2048` | 4,500 | 88 | 90 | 89 | 93 | 1,813 | — | — | 7.5 GB |
+| L02 | llama.cpp 2-bit, `-b/-ub 4096` | 4,000 | 87 | 90 | 87 | 93 | 2,166 | — | — | 7.4 GB |
+| L03 | llama.cpp 2-bit + MTP | 3,500 | 113 | 93 | 123 | 137 | 939 | 93 % | 30/30 | 7.7 GB |
+| L10 | llama.cpp 2-bit + MTP, 3 tokens | 3,500 | 118 | 88 | 122 | 144 | 921 | 84 % | — | 7.7 GB |
+| L05 | Betelgeuse 2-bit | 5,000 | 80 | 81 | 81 | 83 | 1,042 | — | — | 7.5 GB |
+| **L06** | **Betelgeuse 2-bit + DFlash2** | 5,000 | **128** | 76 | **156** | **189** | 1,226 | 77 % | 30/30 | 7.8 GB |
+
+- The 4-bit miss (L08) is the ISBN check-digit function, the same task that flipped between setups on the 16 GB PC.
+- Didn't fit or didn't run: Betelgeuse 2-bit + DFlash2 with a 5,500 or 6,000 MiB cache (no start); llama.cpp MTP with
+  `-b/-ub 2048` (out of memory while reading).
+- Writing speed depends on warm experts: the first answer after a server start ran ~10 % slower than the next ones
+  (`why-d2.py`). Streaming vs not streaming made no difference (`why-d2b.py`).
+- Recorded runs for our reel (one prime-sieve answer each, engine chat page, temperature 0.3): Betelgeuse + DFlash2
+  79 t/s at 4 bits and 133 t/s at 2 bits.
+- Files: `lab-8gb/results/` (speed `L*.json`, accuracy `acc-A-*.json`, VRAM and power `*.gpu.csv`),
+  `lab-8gb/scripts/` (`lab-8gb*.sh` = the batches, `run.sh`/`runacc.sh` with `MAIN=<gguf>`, `why-d2*.py`).
+
 ## Results: Mac mini M4, 16 GB (one round)
 | Setup | Writing | Reading 4,162 tokens | Right |
 |---|---|---|---|
@@ -111,3 +157,4 @@ Shared: `-m Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf --ple Qwen4-35B-A3B-UD-I
 - `results/gpu1/`: the 16 GB PC. `results/gpu2/`: the 8 GB PC (`g2-*` speed runs, `acc-G1`/`acc-G2` accuracy).
   `results/mac/`: the Mac mini. File names start with the run label (F1, G5, A9…).
   On the 8 GB PC the same scripts ran with llama.cpp built in `/data/llama.cpp`.
+- `results/gpu2/g2-iq2-*` and `acc-g2-iq2-c4500.json`: the 2-bit runs.
